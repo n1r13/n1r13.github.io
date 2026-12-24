@@ -1,0 +1,35 @@
+---
+import data from '../../.generated/site.json';
+import Layout from '../layouts/Layout.astro';
+import Nav from '../components/Nav.astro';
+import ProjectExplorer from '../components/ProjectExplorer.jsx';
+
+export function getStaticPaths() {
+  return data.projects.map((project, i) => ({
+    params: { slug: project.slug },
+    props: { project, next: data.projects[(i + 1) % data.projects.length] },
+  }));
+}
+const { project: p, next } = Astro.props;
+const { site } = data;
+---
+<Layout title={`${p.title}, ${site.name}`} description={p.summary} picture={p.models[0].picture}>
+  <header class="title">
+    <Nav name={site.name} />
+    <h1>{p.title}</h1>
+    <p>{p.summary}</p>
+  </header>
+  <main>
+    <ProjectExplorer client:load title={p.title} slug={p.slug} models={p.models} />
+    <article class={p.facts.length ? undefined : 'plain'}>
+      {p.facts.length > 0 && <dl>{p.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      <div class="prose" set:html={p.body} />
+    </article>
+    {next.slug !== p.slug && (
+      <a class="next" href={`${next.slug}.html`}>
+        <span><small>Next project</small>{next.title}</span>
+        <img src={next.models[0].picture} alt="" width="1200" height="900" loading="lazy" style={`view-transition-name: model-${next.slug}`} />
+      </a>
+    )}
+  </main>
+</Layout>

@@ -9,7 +9,8 @@ import { Document, Logger, NodeIO, Primitive } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { FOV, HOME_DIRECTION, fitDistance, samplePoints } from './camera.js';
+import { explode, findTwins } from './explode.mjs';
+import { FOV, HOME_DIRECTION, fitDistance, samplePoints } from '../src/camera.js';
 
 export const MODEL_TYPES = ['.step', '.stp', '.iges', '.igs', '.stl', '.glb'];
 const DEFAULT_COLOR = [0.3, 0.33, 0.38]; // for parts with no colour in the CAD file
@@ -20,17 +21,27 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
-/** Returns { glb, png } for one model file. `up` is the axis that points up in the CAD file. */
-export async function convert(file, up = 'z') {
+/**
+ * Returns { glb, png, parts } for one model file. `up` is the axis that points up in the CAD file.
+ * `explodeAlong` is 'auto', 'x', 'y' or 'z' in the CAD file's axes, or 'off'.
+ * `parts` describes each part, in the order the GLB numbers them. It is empty for a GLB file,
+ * which is shown as it is.
+ */
+export async function convert(file, up = 'z', explodeAlong = 'auto') {
   const bytes = new Uint8Array(await readFile(file));
   const ext = path.extname(file).toLowerCase();
   const isGlb = ext === '.glb';
-  let parts = isGlb ? await readGlb(bytes) : ext === '.stl' ? readStl(bytes) : await readCad(bytes, ext);
-  if (!parts.length) throw new Error('no solid or surface shapes were found in this file');
-  if (!isGlb && up === 'z') parts.forEach(standUp);
-  parts = mergeByColor(parts);
-  for (const p of parts) p.edges = findEdges(p);
-  return { glb: isGlb ? bytes : await writeGlb(parts), png: drawPicture(parts) };
+  const meshes = isGlb ? await readGlb(bytes) : ext === '.stl' ? readStl(bytes) : await readCad(bytes, ext);
+  if (!meshes.length) throw new Error('no solid or surface shapes were found in this file');
+  if (!isGlb && up === 'z') meshes.forEach(standUp);
+  for (const m of meshes) {
+    m.normal ??= computeNormals(m);
+    m.edges = findEdges(m);
+  }
+  const png = drawPicture(meshes);
+  if (isGlb) return { glb: bytes, png, parts: [] };
+  const parts = describeParts(meshes, up, explodeAlong, ext !== '.stl');
+  return { glb: await writeGlb(meshes), png, parts };
 }
 
 async function readCad(bytes, ext) {
@@ -43,8 +54,9 @@ async function readCad(bytes, ext) {
     angularDeflection: 0.3,
   });
   if (!result.success) throw new Error('the file could not be read. Try exporting it again as STEP AP214');
+  const names = partNames(result.root);
   const parts = [];
-  for (const m of result.meshes) {
+  for (const [part, m] of result.meshes.entries()) {
     const position = Float32Array.from(m.attributes.position.array);
     const normal = m.attributes.normal ? Float32Array.from(m.attributes.normal.array) : null;
     const index = Uint32Array.from(m.index.array);
@@ -58,17 +70,29 @@ async function readCad(bytes, ext) {
     }
     if (!groups.size) groups.set('', { color: m.color ?? DEFAULT_COLOR, runs: [index] });
     for (const { color, runs } of groups.values()) {
-      parts.push(compact({ position, normal, index: concat(Uint32Array, runs), color }));
+      parts.push({ ...compact({ position, normal, index: concat(Uint32Array, runs), color }), part, name: names[part] || m.name });
     }
   }
   return parts;
+}
+
+// A shape without a name of its own takes the name of the component it sits in.
+function partNames(root) {
+  const names = [];
+  const walk = (node, inherited) => {
+    const name = node.name?.trim() || inherited;
+    for (const i of node.meshes) names[i] = name;
+    for (const child of node.children) walk(child, name);
+  };
+  walk(root, '');
+  return names;
 }
 
 function readStl(bytes) {
   const g = new STLLoader().parse(bytes.buffer);
   const position = g.getAttribute('position').array;
   return [{
-    position, normal: g.getAttribute('normal').array, color: DEFAULT_COLOR,
+    part: 0, position, normal: g.getAttribute('normal').array, color: DEFAULT_COLOR,
     index: Uint32Array.from({ length: position.length / 3 }, (_, i) => i),
   }];
 }
@@ -126,24 +150,34 @@ function standUp(part) {
   }
 }
 
-function mergeByColor(parts) {
-  const groups = new Map();
-  for (const p of parts) {
-    p.normal ??= computeNormals(p);
-    const key = p.color.map((c) => c.toFixed(3)).join();
-    groups.set(key, [...(groups.get(key) ?? []), p]);
-  }
-  return [...groups.values()].map((list) => {
-    let offset = 0;
-    const index = concat(Uint32Array, list.map((p) => {
-      const shifted = p.index.map((v) => v + offset);
-      offset += p.position.length / 3;
-      return shifted;
-    }));
+// One entry per part: its name, colour, size and the distance it travels in the exploded view.
+// Copies of a part share a `group`, so that ten identical balls are one line in the parts list.
+function describeParts(meshes, up, along, inMillimetres) {
+  const ids = [...new Set(meshes.map((m) => m.part))];
+  const lists = ids.map((id) => meshes.filter((m) => m.part === id));
+  const axis = along === 'auto' ? null : { x: 0, y: up === 'z' ? 2 : 1, z: up === 'z' ? 1 : 2 }[along];
+  const moves = ids.length > 1 && along !== 'off' ? explode(lists, axis) : ids.map(() => [0, 0, 0]);
+  const boxes = lists.map((list) => {
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (const { position: p } of list) for (let i = 0; i < p.length; i += 3) box.expandByPoint(v.fromArray(p, i));
+    return box.getSize(new THREE.Vector3());
+  });
+  const twins = findTwins(lists.map((list) => ({ meshes: list })), Math.max(...boxes.map((b) => b.length())));
+  const names = lists.map((list, i) => list[0].name || `Part ${i + 1}`);
+  // "Planet 1", "Planet-2" and "Planet:3" are the same part if they also have the same shape.
+  const stem = (name) => name.replace(/[\s_:.<(-]+\d+[>)]?$/, '') || name;
+  const groups = ids.map((_, i) => twins[i].find((j) => stem(names[j]) === stem(names[i])));
+  const count = (g) => groups.filter((x) => x === g).length;
+  return ids.map((id, i) => {
+    meshes.forEach((m) => { if (m.part === id) m.number = i; });
+    const { x, y, z } = boxes[i];
     return {
-      color: list[0].color, index,
-      position: concat(Float32Array, list.map((p) => p.position)),
-      normal: concat(Float32Array, list.map((p) => p.normal)),
+      name: names[i],
+      label: count(groups[i]) > 1 ? stem(names[i]) : names[i],
+      group: groups[i],
+      color: lists[i][0].color,
+      size: inMillimetres ? (up === 'z' ? [x, z, y] : [x, y, z]) : null,
+      move: moves[i],
     };
   });
 }
@@ -161,24 +195,29 @@ function computeNormals(p) {
 }
 const findEdges = (p) => new THREE.EdgesGeometry(geometry(p), 28).getAttribute('position').array;
 
-async function writeGlb(parts) {
+async function writeGlb(meshes) {
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.ERROR));
   const buffer = doc.createBuffer();
   const scene = doc.createScene();
   const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const edgeMaterial = doc.createMaterial('edges').setBaseColorFactor([0.02, 0.03, 0.06, 1]);
-  for (const p of parts) {
-    const material = doc.createMaterial('part').setBaseColorFactor([...p.color, 1])
-      .setMetallicFactor(0.35).setRoughnessFactor(0.5).setDoubleSided(true);
-    const solid = doc.createPrimitive().setMaterial(material)
-      .setAttribute('POSITION', accessor('VEC3', p.position))
-      .setAttribute('NORMAL', accessor('VEC3', p.normal))
-      .setIndices(accessor('SCALAR', p.index));
-    scene.addChild(doc.createNode('part').setMesh(doc.createMesh('part').addPrimitive(solid)));
-    if (p.edges.length) {
+  const materials = new Map();
+  for (const m of meshes) {
+    const color = m.color.join();
+    if (!materials.has(color)) {
+      materials.set(color, doc.createMaterial('part').setBaseColorFactor([...m.color, 1])
+        .setMetallicFactor(0.35).setRoughnessFactor(0.5).setDoubleSided(true));
+    }
+    const solid = doc.createPrimitive().setMaterial(materials.get(color))
+      .setAttribute('POSITION', accessor('VEC3', m.position))
+      .setAttribute('NORMAL', accessor('VEC3', m.normal))
+      .setIndices(accessor('SCALAR', m.index));
+    // The viewer reads `part` to know which part a mesh belongs to.
+    scene.addChild(doc.createNode('part').setExtras({ part: m.number }).setMesh(doc.createMesh('part').addPrimitive(solid)));
+    if (m.edges.length) {
       const lines = doc.createPrimitive().setMode(Primitive.Mode.LINES).setMaterial(edgeMaterial)
-        .setAttribute('POSITION', accessor('VEC3', p.edges));
-      scene.addChild(doc.createNode('edges').setMesh(doc.createMesh('edges').addPrimitive(lines)));
+        .setAttribute('POSITION', accessor('VEC3', m.edges));
+      scene.addChild(doc.createNode('edges').setExtras({ part: m.number }).setMesh(doc.createMesh('edges').addPrimitive(lines)));
     }
   }
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16 }));
@@ -194,8 +233,8 @@ function drawPicture(parts, width = 1200, height = 900, ss = 2) {
   const center = box.getCenter(new THREE.Vector3());
   const direction = new THREE.Vector3(...HOME_DIRECTION).normalize();
   const points = samplePoints(parts.map(({ position: a }) => ({
-    count: a.length / 3, get: (i) => new THREE.Vector3().fromArray(a, i * 3),
-  })), center);
+    count: a.length / 3, get: (i) => new THREE.Vector3().fromArray(a, i * 3).sub(center),
+  })));
   const distance = fitDistance(points, direction, width / height);
   const camera = new THREE.PerspectiveCamera(FOV, width / height, distance / 100, distance * 10);
   camera.position.copy(center).addScaledVector(direction, distance);

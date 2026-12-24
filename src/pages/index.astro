@@ -1,0 +1,42 @@
+---
+import data from '../../.generated/site.json';
+import Layout from '../layouts/Layout.astro';
+import Nav from '../components/Nav.astro';
+import HeroModel from '../components/HeroModel.jsx';
+
+const { site, projects } = data;
+const hero = projects[0];
+const [model] = hero.models;
+---
+<Layout title={`${site.name}, ${site.headline ?? 'engineering portfolio'}`} description={site.intro} picture={model.picture}>
+  <header class="hero">
+    <Nav name={site.name} />
+    <div class="intro">
+      <h1>{site.headline ?? site.name}</h1>
+      {site.intro && <p>{site.intro}</p>}
+    </div>
+    <div class="viewer">
+      <svg class="scribe" viewBox="-300 -300 600 600" aria-hidden="true"><circle r="118" /><circle r="205" /><circle r="272" /><path d="M-300 0H300M0-300V300M-212-212 212 212M-212 212 212-212" /></svg>
+      <HeroModel client:load model={{ src: model.src, picture: model.picture, parts: model.parts }} name={hero.title} />
+      <p class="caption"><a href={`${hero.slug}.html`}>{hero.title}</a><span>Drag to turn it</span></p>
+    </div>
+  </header>
+  <main>
+    <section id="projects">
+      <h2>Projects</h2>
+      <div class="cards">
+        {projects.map((p) => (
+          <a class="card" href={`${p.slug}.html`}>
+            <span class="shot" style={`view-transition-name: model-${p.slug}`}><img src={p.models[0].picture} alt="" width="1200" height="900" loading="lazy" /></span>
+            <h3>{p.title}</h3>
+            <p>{p.summary}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+    <section id="about">
+      <h2>About</h2>
+      <div class="prose" set:html={site.about} />
+    </section>
+  </main>
+</Layout>

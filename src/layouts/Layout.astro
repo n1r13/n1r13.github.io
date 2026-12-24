@@ -1,0 +1,38 @@
+---
+import '../style.css';
+import font from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import data from '../../.generated/site.json';
+
+const { title, description, picture } = Astro.props;
+const { site } = data;
+const base = site.url ? `${String(site.url).replace(/\/$/, '')}/` : '';
+const rel = (url) => (/^https?:/i.test(url) ? 'noopener' : undefined);
+const icon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23243494'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11zM7 11l9 5 9-5M16 16v10' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E";
+const fontFace = `@font-face { font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('${font}') format('woff2') }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }`;
+---
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {base && <meta property="og:image" content={base + picture} />}
+    <link rel="icon" href={icon} />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={fontFace}></style>
+  </head>
+  <body>
+    <slot />
+    <footer id="contact">
+      <h2>Get in touch</h2>
+      <ul>
+        {site.email && <li><a href={`mailto:${site.email}`}>{site.email}</a></li>}
+        {(site.links ?? []).map((l) => <li><a href={l.url} rel={rel(l.url)}>{l.label}</a></li>)}
+      </ul>
+    </footer>
+  </body>
+</html>

@@ -1,7 +1,3 @@
-@font-face {
-  font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
-  src: url('@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2');
-}
 /* The blue is layout fluid, the dye machinists scribe their lines into. */
 :root {
   color-scheme: light dark;
@@ -40,25 +36,56 @@ nav .name { margin-right: auto; font-weight: 640 }
 
 .viewer { position: relative }
 .stage { position: absolute; inset: 0 }
-.stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100% }
-.stage img { object-fit: contain }
+.stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 .stage canvas { cursor: grab; touch-action: none }
 .stage canvas:active { cursor: grabbing }
-.ready .stage img { visibility: hidden }
+.stage.ready > img { visibility: hidden }
+.stage.loading canvas { visibility: hidden }
 .status { position: absolute; left: 0; right: 0; bottom: 64px; margin: 0; text-align: center; font-size: 15px; pointer-events: none }
 .scribe { position: absolute; left: 50%; top: 50%; width: 125%; translate: -50% -50%; fill: none; stroke: var(--scribe); stroke-width: .8; opacity: .55; overflow: visible }
 .caption { position: absolute; right: 0; bottom: 14px; margin: 0; display: flex; gap: 18px; font-size: 15px }
 .caption a { color: #fff }
 
-.full { background: var(--plate); color: #171a26; height: min(72svh, 760px); min-height: 420px; display: flex; flex-direction: column }
-.full .stage { position: relative; flex: 1; inset: auto }
+.full { background: var(--plate); color: #171a26; height: min(78svh, 800px); min-height: 480px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
+.full.listed { grid-template-columns: minmax(0, 1fr) clamp(280px, 27vw, 380px) }
 .full:fullscreen { height: 100% }
+.view { display: flex; flex-direction: column }
+.full .stage { position: relative; flex: 1; inset: auto; overflow: clip }
+.tag { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1 }
+.tag span { position: absolute; bottom: 14px; translate: -50% 0; white-space: nowrap; background: #171a26; color: #fff; border-radius: 4px; padding: 3px 10px; font-size: 15px }
+.tag::before { content: ''; position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px #fff }
+.tag[hidden] { display: none }
+
+.parts { background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); display: flex; flex-direction: column }
+.parts h2 { font-size: 1.25rem; padding: 20px 20px 12px }
+.parts h2 small { font: inherit; font-weight: 400; color: var(--soft) }
+.parts ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; position: relative; scroll-behavior: smooth }
+.parts li { border-top: 1px solid var(--line) }
+.parts li > button { width: 100%; min-height: 50px; padding: 8px 20px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 16px; background: none; border-radius: 0 }
+.parts li.hovered > button { background: color-mix(in srgb, var(--link) 11%, transparent) }
+.parts li[data-open=true] > button { background: var(--blue); color: #fff }
+.parts :focus-visible { outline-offset: -3px }
+.parts li > button span { flex: 1; overflow-wrap: anywhere }
+.parts i { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff80, 0 0 0 2px #00000030 }
+.parts b { font-weight: 400 }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease-out }
+.fold > div { overflow: hidden; padding-inline: 20px }
+[data-open=true] > .fold { grid-template-rows: 1fr }
+.fold p { margin: 14px 0 0; font-size: 16px; line-height: 1.5 }
+.fold dl { padding-top: 14px; font-size: 15px }
+.fold dl div { display: grid; grid-template-columns: 7.5em 1fr; padding: 0 0 6px }
+.fold button { background: color-mix(in srgb, var(--link) 12%, transparent); margin: 8px 0 18px }
+.fold button:hover { background: color-mix(in srgb, var(--link) 22%, transparent) }
+.fold button[aria-pressed=true] { background: var(--blue) }
+
 .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; padding: 8px 16px 14px }
 .group { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px }
 button { font: inherit; font-size: 15px; color: inherit; background: #ffffff8c; border: 0; border-radius: 4px; min-width: 44px; min-height: 44px; padding: 0 13px; cursor: pointer }
 button:hover { background: #fff }
 button[aria-pressed=true] { background: var(--blue); color: #fff }
-.hint { color: var(--soft); font-size: 15px; text-align: center; margin: 14px 16px 0 }
+label.explode { display: flex; align-items: center; justify-content: center; gap: 14px; flex-basis: 100%; min-height: 44px; font-size: 15px }
+.explode input { width: min(320px, 60vw); height: 44px; margin: 0; accent-color: var(--blue); cursor: pointer }
+.hint { flex-basis: 100%; color: #434859; font-size: 15px; line-height: 1.4; text-align: center; margin: 0 }
 .touch { display: none }
 @media (pointer: coarse) { .touch { display: inline } .mouse { display: none } }
 
@@ -108,8 +135,22 @@ footer a { color: #fff; line-height: 44px; overflow-wrap: anywhere }
   .card:first-child:nth-last-child(odd) p { font-size: inherit; margin-top: 6px }
   nav { gap: 0 20px }
   nav .name { flex-basis: 100% }
-  .full { height: 78svh }
+  .full.listed { height: auto; grid-template: auto auto / minmax(0, 1fr) }
+  .view { height: 78svh; min-height: 480px }
+  .parts ul { max-height: 60svh }
   .tools { gap: 6px }
   .full button { padding: 0 6px; min-width: 40px; font-size: 14px }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .shot img { transition: none } }
+
+/* Page changes. The picture on a project card grows into the 3D view on its page. Browsers without
+   support for this simply change page. Layout.astro switches it on. */
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.3, .7, .2, 1) }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s }
+::view-transition-image-pair(*) { overflow: clip }
+::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-fit: cover }
+::view-transition-old(root), ::view-transition-new(root) { height: auto; object-fit: fill }
+
+@media (prefers-reduced-motion: reduce) {
+  html, .parts ul { scroll-behavior: auto }
+  .shot img, .fold { transition: none }
+}

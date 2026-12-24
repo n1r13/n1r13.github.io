@@ -4,12 +4,12 @@ import { Vector3 } from 'three';
 export const FOV = 28;
 export const HOME_DIRECTION = [0.8, 0.62, 1];
 
-/** A few thousand points spread over the model, relative to its centre. Enough to frame it closely. */
-export function samplePoints(arrays, center) {
+/** A few thousand points spread over the model. Enough to frame it closely. */
+export function samplePoints(arrays) {
   const total = arrays.reduce((n, a) => n + a.count, 0);
   const step = Math.max(1, Math.floor(total / 6000));
   const points = [];
-  for (const a of arrays) for (let i = 0; i < a.count; i += step) points.push(a.get(i).sub(center));
+  for (const a of arrays) for (let i = 0; i < a.count; i += step) points.push(a.get(i));
   return points;
 }
 
