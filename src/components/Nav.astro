@@ -7,12 +7,27 @@ const { name } = Astro.props;
   <a class="name" href="index.html">{name}</a>
   <details class="menu">
     <summary>Projects</summary>
-    <ul>{sections.map((s) => <li><a href={`index.html#${s.id}`}>{s.name}</a></li>)}</ul>
+    <ul>{sections.map((s) => <li class:list={{ 'dark-only': s.dark }}><a href={`index.html#${s.id}`}>{s.name}</a></li>)}</ul>
   </details>
   <a href="index.html#about">About</a>
   <a href="#contact">Contact</a>
+  {/* The icon shows the theme that is on: a pencil for the blueprint, an unlit bulb for the dark one. */}
+  <button class="theme" type="button" hidden>
+    <svg class="light-only" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.8L16.4 4a1.7 1.7 0 0 1 2.4 0L20 5.200a1.700 1.700 0 0 1 0 2.400L8.800 18.800zM14 6.400l3.600 3.600M5.200 15.200l3.600 3.600" /></svg>
+    <svg class="dark-only bulb" viewBox="0 0 24 24" aria-hidden="true"><path class="glass" d="M9 16.500c0-1.700-.9-2.500-1.800-3.600a6.200 6.200 0 1 1 9.600 0c-.9 1.100-1.800 1.900-1.800 3.600z" /><path d="M9.300 19h5.400M10.500 21.500h3M10 9.500l2 2 2-2M12 11.500v5" /></svg>
+  </button>
 </nav>
 <script is:inline>
+  {
+    const button = document.querySelector('.theme');
+    window.labelTheme = () => {
+      button.title = `Switch to ${document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'} mode`;
+      button.setAttribute('aria-label', button.title);
+    };
+    window.labelTheme();
+    button.hidden = false;
+    button.addEventListener('click', () => window.switchTheme());
+  }
   // Close the menu after choosing a section, clicking elsewhere, tabbing away or pressing Escape.
   {
     const menu = document.querySelector('.menu');

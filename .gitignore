@@ -3,3 +3,6 @@ dist/
 .cache/
 .generated/
 .astro/
+
+# Private notes on running the site. Kept on this computer only.
+/GUIDE.md

@@ -5,11 +5,9 @@ import Nav from '../components/Nav.astro';
 import HeroModel from '../components/HeroModel.jsx';
 import { sections } from '../sections.js';
 
-const { site, projects } = data;
-const hero = projects[0];
-const [model] = hero.models;
+const { site, projects, front } = data;
 ---
-<Layout title={`${site.name}'s engineering portfolio`} description={site.intro} picture={model.picture}>
+<Layout title={`${site.name}'s engineering portfolio`} description={site.intro} picture={front[0].picture}>
   <header class="hero">
     <Nav name={site.name} />
     <div class="intro">
@@ -17,16 +15,36 @@ const [model] = hero.models;
       {site.intro && <p>{site.intro}</p>}
     </div>
     <div class="viewer">
-      <svg class="scribe" viewBox="-300 -300 600 600" aria-hidden="true"><circle r="118" /><circle r="205" /><circle r="272" /><path d="M-300 0H300M0-300V300M-212-212 212 212M-212 212 212-212" /></svg>
-      <HeroModel client:load model={{ src: model.src, picture: model.picture, parts: model.parts }} name={hero.title} />
-      <p class="caption"><a href={`${hero.slug}.html`}>{hero.title}</a><span>Drag to turn it</span></p>
+      <svg class="scribe light-only" viewBox="-300 -300 600 600" aria-hidden="true"><circle r="118" /><circle r="205" /><circle r="272" /><path d="M-300 0H300M0-300V300M-212-212 212 212M-212 212 212-212" /></svg>
+      <svg class="scribe dark-only" viewBox="-300 -300 600 600" aria-hidden="true">
+        <path d="M-300-190H-190L-120-260H40M-300-160H-205L-150-105V-20M-300-20H-235L-190 25V120M-300 170H-215L-170 215M300-230H190L130-170V-110M300-60H235L200-95V-180M300 40H240L195 85V130M300 205H200L160 165H60M120-300V-245L85-210H-40" />
+        <circle cx="40" cy="-260" r="8" /><circle cx="-150" cy="-20" r="8" /><circle cx="-190" cy="120" r="8" /><circle cx="-170" cy="215" r="8" /><circle cx="130" cy="-110" r="8" /><circle cx="200" cy="-180" r="8" /><circle cx="195" cy="130" r="8" /><circle cx="60" cy="165" r="8" /><circle cx="-40" cy="-210" r="8" />
+      </svg>
+      {/* Picks a model before anything is drawn, and never the one shown last time. */}
+      <script is:inline define:vars={{ darkOnly: front.map((f) => f.dark) }}>
+        let last = null;
+        try { last = localStorage.getItem('front'); } catch {}
+        const dark = document.documentElement.dataset.theme === 'dark';
+        const allowed = [...darkOnly.keys()].filter((i) => dark || !darkOnly[i]);
+        const choices = allowed.filter((i) => allowed.length === 1 || String(i) !== last);
+        window.frontModel = choices[Math.floor(Math.random() * choices.length)];
+        window.frontIsDarkOnly = darkOnly[window.frontModel];
+        try { localStorage.setItem('front', window.frontModel); } catch {}
+      </script>
+      <HeroModel client:only="react" front={front}>
+        <div slot="fallback" class="stage">
+          <img id="front-picture" alt="" width="1200" height="900" />
+          <script is:inline define:vars={{ pictures: front.map((f) => f.picture) }}>document.getElementById('front-picture').src = pictures[window.frontModel];</script>
+        </div>
+      </HeroModel>
+      <noscript><p class="caption"><a href={`${front[0].slug}.html`}>{front[0].title}</a></p></noscript>
     </div>
   </header>
   <main>
     <section id="projects">
-      {sections.map(({ name, id }) => (
-        <h2 id={id}>{name}</h2>
-        <div class="cards">
+      {sections.map(({ name, id, dark }) => (
+        <h2 id={id} class:list={{ 'dark-only': dark }}>{name}</h2>
+        <div class:list={['cards', { 'dark-only': dark }]}>
           {projects.filter((p) => p.section === name).map((p) => (
             <a class="card" href={`${p.slug}.html`}>
               <span class="shot" style={`view-transition-name: model-${p.slug}`}><img src={p.models[0].picture} alt="" width="1200" height="900" loading="lazy" /></span>

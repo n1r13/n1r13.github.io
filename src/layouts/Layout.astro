@@ -24,6 +24,31 @@ const fontFace = `@font-face { font-family: Archivo; font-weight: 100 900; font-
     <link rel="icon" href={icon} />
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <style is:inline set:html={fontFace}></style>
+    <script is:inline>
+      // The theme is the visitor's own choice if they made one, and otherwise follows their device.
+      // This runs before anything is drawn, so the page never flashes the other theme.
+      {
+        const device = matchMedia('(prefers-color-scheme: dark)');
+        const deviceTheme = () => (device.matches ? 'dark' : 'light');
+        const apply = () => {
+          let chosen = null;
+          try { chosen = localStorage.getItem('theme'); } catch {}
+          document.documentElement.dataset.theme = chosen === 'dark' || chosen === 'light' ? chosen : deviceTheme();
+          window.labelTheme?.();
+        };
+        window.switchTheme = () => {
+          const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          // Choosing what the device already uses goes back to following it.
+          try { next === deviceTheme() ? localStorage.removeItem('theme') : localStorage.setItem('theme', next); } catch {}
+          document.documentElement.dataset.theme = next;
+          window.labelTheme?.();
+          if (next === 'light' && window.frontIsDarkOnly) location.reload(); // pick a model that light mode shows
+        };
+        device.addEventListener('change', apply);
+        addEventListener('pageshow', (e) => { if (e.persisted) apply(); });
+        apply();
+      }
+    </script>
   </head>
   <body>
     <slot />

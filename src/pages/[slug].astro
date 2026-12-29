@@ -7,10 +7,16 @@ import ProjectExplorer from '../components/ProjectExplorer.jsx';
 export function getStaticPaths() {
   return data.projects.map((project, i) => ({
     params: { slug: project.slug },
-    props: { project, next: data.projects[(i + 1) % data.projects.length] },
+    props: {
+      project,
+      next: data.projects[(i + 1) % data.projects.length],
+      // In light mode, the link skips projects that only dark mode shows.
+      nextInLight: [...data.projects.slice(i + 1), ...data.projects.slice(0, i + 1)].find((p) => !p.dark) ?? project,
+    },
   }));
 }
-const { project: p, next } = Astro.props;
+const { project: p, next, nextInLight } = Astro.props;
+const links = next === nextInLight ? [[next]] : [[next, 'dark-only'], [nextInLight, 'light-only']];
 const { site } = data;
 ---
 <Layout title={`${p.title}, ${site.name}`} description={p.summary} picture={p.models[0].picture}>
@@ -25,11 +31,11 @@ const { site } = data;
       {p.facts.length > 0 && <dl>{p.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       <div class="prose" set:html={p.body} />
     </article>}
-    {next.slug !== p.slug && (
-      <a class="next" href={`${next.slug}.html`}>
+    {links.map(([next, only]) => next.slug !== p.slug && (
+      <a class:list={['next', only]} href={`${next.slug}.html`}>
         <span><small>Next project</small>{next.title}</span>
         <img src={next.models[0].picture} alt="" width="1200" height="900" loading="lazy" style={`view-transition-name: model-${next.slug}`} />
       </a>
-    )}
+    ))}
   </main>
 </Layout>

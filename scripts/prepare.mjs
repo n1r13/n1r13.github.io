@@ -160,7 +160,7 @@ async function readProject(section, slug) {
   for (const [file, { title, note, up: ownUp, parts, ...facts }] of readModels(info, modelFiles, where)) {
     const model = await buildModel(folder, slug, file, ownUp == null ? up : readUp(ownUp, where), explode, { ...partDirections, ...readDirections(parts, where) });
     if (title) model.label = String(title);
-    models.push({ ...model, note: note && String(note), facts: factList(facts) });
+    models.push({ ...model, file: path.parse(file).name.toLowerCase(), note: note && String(note), facts: factList(facts) });
     ownParts.push(parts);
   }
   if (!models.length) throw new ContentError(`${folder}: add a model file (${MODEL_TYPES.join(', ')}).`);
@@ -171,6 +171,22 @@ async function readProject(section, slug) {
     await cp(at(folder, f), at('.generated/public/projects', slug, f));
   }
   return { slug, section, title: String(info.title), summary: String(info.summary ?? ''), order: info.order ?? 1000, facts: factList(info.facts), models, body: markdown(match[2], `projects/${slug}/`) };
+}
+
+// The models that take turns at the top of the home page, from `front:` in site.yml. Each line is a
+// project's folder name, or folder/model for one of several models. Without it, the first project is shown.
+function readFront(value, projects) {
+  const wanted = [value ?? []].flat().map((v) => String(v).trim().toLowerCase());
+  // Light mode needs something to show even if every line is a project that only dark mode shows.
+  if (!projects.some((p) => !p.dark && wanted.some((w) => w.split('/')[0] === p.slug))) wanted.push((projects.find((p) => !p.dark) ?? projects[0]).slug);
+  return wanted.map((line) => {
+    const [slug, file] = line.split('/');
+    const project = projects.find((p) => p.slug === slug);
+    if (!project) throw new ContentError(`site.yml: "front" lists "${line}", but no visible project folder has that name. Use one of: ${projects.map((p) => p.slug).join(', ')}.`);
+    const model = file ? project.models.find((m) => m.file === file) : project.models[0];
+    if (!model) throw new ContentError(`site.yml: "front" lists "${line}", but that project has no such model. Its models are: ${project.models.map((m) => m.file).join(', ')}.`);
+    return { slug, title: project.title, dark: project.dark, src: model.src, picture: model.picture, parts: model.parts };
+  });
 }
 
 const subfolders = async (dir) => (await readdir(at(dir), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort();
@@ -195,11 +211,17 @@ async function prepare() {
       folders.push({ section, slug });
     }
   }
+  const sectionNames = await subfolders('projects');
+  const darkSections = [site.dark_mode_only ?? []].flat().map((name) => {
+    const found = sectionNames.find((s) => s.toLowerCase() === String(name).trim().toLowerCase());
+    if (!found) throw new ContentError(`site.yml: "dark_mode_only" lists "${name}", but there is no section folder with that name. The sections are: ${sectionNames.join(', ')}.`);
+    return found;
+  });
   const projects = [];
   for (const { section, slug } of folders) {
     console.log(slug);
     const project = await readProject(section, slug);
-    if (project) projects.push(project);
+    if (project) projects.push({ ...project, dark: darkSections.includes(section) });
   }
   if (!projects.length) throw new ContentError('projects: add at least one project folder.');
   projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
@@ -207,8 +229,10 @@ async function prepare() {
   const sections = [...new Set(projects.map((p) => p.section))];
   projects.sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section));
 
+  const front = readFront(site.front, projects);
+
   await writeFile(at('.generated/public/.nojekyll'), '');
-  await writeFile(at('.generated/site.json'), JSON.stringify({ site, projects }, null, 2));
+  await writeFile(at('.generated/site.json'), JSON.stringify({ site, projects, front }, null, 2));
   console.log(`Prepared ${projects.length} project${projects.length === 1 ? '' : 's'}`);
 }
 

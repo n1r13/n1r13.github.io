@@ -5,6 +5,24 @@ name: Noah Ralph
 headline: Electrical engineer with a passion for mechanical design and 3D printing.
 intro: I invite you to explore my projects and learn more about me.
 
+# The models that take turns at the top of the home page. A different one appears on each refresh.
+# Lines starting with # are off. Remove the # to add a project, or put one in front to take it out.
+# For one model of a slideshow, add its file name: cad-tutorials/pumpkin
+front:
+  - mixability-pcbs
+  - kidney-project
+  # - mixv
+  - steady-arm
+  # - pcb-experiment
+  # - feed-tube-cleaner
+  # - pi-holder
+  - rack-holder
+  # - cad-tutorials
+
+# Sections that only visitors using dark mode see. Use the names of the folders in projects.
+dark_mode_only:
+  - Personal Projects
+
 about: |
   I am an electrical engineering student at the University of Florida, but I am always 
   looking for any opportunity to expand my design skills in any way. This has led me to

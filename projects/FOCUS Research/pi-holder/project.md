@@ -1,7 +1,7 @@
 ---
 title: Raspberry Pi Holder
 summary: This feature used a compliant spring mechanism to keep the Pi secured during testing and transporting while also allowing quick inserting and removal.
-order: 11
+order: 13
 facts:
   Type: FOCUS project
 parts:
