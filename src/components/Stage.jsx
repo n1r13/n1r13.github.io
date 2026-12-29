@@ -16,10 +16,16 @@ function has3D() {
   return Boolean(gl);
 }
 
-/** Give it a `key` of the model's address, so that a new model starts fresh. */
-export default function Stage({ model, name, children, style, ...scene }) {
+/** Give it a `key` of the model's address, so that a new model starts fresh. `wait` is how long to show
+    only the picture, so that sliding quickly past a model doesn't load it. */
+export default function Stage({ model, name, wait = 0, children, style, ...scene }) {
   const [status, setStatus] = useState('picture'); // picture, loading, ready, no3d, failed
-  useEffect(() => setStatus(has3D() ? 'loading' : 'no3d'), []);
+  useEffect(() => {
+    const start = () => setStatus(has3D() ? 'loading' : 'no3d');
+    if (!wait) return start();
+    const timer = setTimeout(start, wait);
+    return () => clearTimeout(timer);
+  }, []);
   const message = {
     loading: 'Loading the 3D model…',
     no3d: 'This browser can’t show 3D, so here is a picture of the model.',

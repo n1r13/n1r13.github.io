@@ -4,6 +4,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import Stage from './Stage.jsx';
 import PartsList from './PartsList.jsx';
+import ModelSlider from './ModelSlider.jsx';
 
 const VIEW_BUTTONS = [['home', '3D'], ['front', 'Front'], ['back', 'Back'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom']];
 const START = { model: 0, selected: null, hovered: null, isolate: false, explode: 0, edges: true };
@@ -16,7 +17,7 @@ function reduce(state, action) {
     case 'explode': return { ...state, explode: action.value };
     case 'isolate': return { ...state, isolate: !state.isolate };
     case 'edges': return { ...state, edges: !state.edges };
-    case 'model': return { ...START, edges: state.edges, model: action.model };
+    case 'model': return { ...START, edges: state.edges, model: action.model, switched: true };
     default: return state;
   }
 }
@@ -72,11 +73,13 @@ export default function ProjectExplorer({ title, slug, models }) {
   const namedPart = named && ((hovered ? state.hoveredPart : state.part) ?? named.members[0]);
   const fullScreen = () => (document.fullscreenElement ? document.exitFullscreen() : root.current.requestFullscreen?.())?.catch(() => {});
 
-  return (
-    <div className={`viewer full${listed ? ' listed' : ''}`} ref={root}>
+  const several = models.length > 1;
+
+  return (<>
+    <div className={`viewer full${listed ? ' listed' : ''}${several ? ' several' : ''}`} ref={root}>
       <div className="view">
         <Stage
-          key={model.src} model={model} name={title} style={{ viewTransitionName: `model-${slug}` }}
+          key={model.src} model={model} name={several ? model.label : title} wait={state.switched ? 200 : 0} style={{ viewTransitionName: `model-${slug}` }}
           amount={state.explode} selected={selected} hovered={hovered} isolate={state.isolate} edges={state.edges}
           api={rig} label={label}
           onHover={listed ? (part) => dispatch({ type: 'hover', id: part === null ? null : groupOf(part).id, part }) : undefined}
@@ -91,18 +94,13 @@ export default function ProjectExplorer({ title, slug, models }) {
               <input type="range" min="0" max="1" step="0.005" value={state.explode} onChange={(e) => dispatch({ type: 'explode', value: Number(e.target.value) })} />
             </label>
           )}
-          {models.length > 1 && (
-            <div className="group" role="group" aria-label="Model">
-              {models.map((m, i) => <button key={m.src} type="button" aria-pressed={i === state.model} onClick={() => dispatch({ type: 'model', model: i })}>{m.label}</button>)}
-            </div>
-          )}
           <div className="group" role="group" aria-label="View from">
             {VIEW_BUTTONS.map(([id, text]) => <button key={id} type="button" onClick={() => rig.current?.look(id)}>{text}</button>)}
           </div>
           <div className="group">
             <button type="button" aria-label="Zoom in" onClick={() => rig.current?.nudge(0, 0, 0.8)}>+</button>
             <button type="button" aria-label="Zoom out" onClick={() => rig.current?.nudge(0, 0, 1.25)}>−</button>
-            <button type="button" aria-pressed={state.edges} onClick={() => dispatch({ type: 'edges' })}>Edges</button>
+            {parts.length > 0 && <button type="button" aria-pressed={state.edges} onClick={() => dispatch({ type: 'edges' })}>Edges</button>}
             <button type="button" className="fullscreen" onClick={fullScreen}>Full screen</button>
           </div>
           <p className="hint">
@@ -111,6 +109,7 @@ export default function ProjectExplorer({ title, slug, models }) {
           </p>
         </div>
       </div>
+      {several && <ModelSlider models={models} current={state.model} onChange={(i) => dispatch({ type: 'model', model: i })} />}
       {listed && (
         <PartsList
           groups={groups} selected={selected} hovered={hovered} isolate={state.isolate}
@@ -120,5 +119,7 @@ export default function ProjectExplorer({ title, slug, models }) {
         />
       )}
     </div>
-  );
+    {/* What project.md says about this model. It changes with the slider. */}
+    {model.note && <article className="plain"><div className="prose"><p>{model.note}</p></div></article>}
+  </>);
 }

@@ -24,6 +24,16 @@ nav { display: flex; flex-wrap: wrap; gap: 0 28px; padding: 14px 0 }
 nav a { color: inherit; text-decoration: none; line-height: 44px }
 nav a:hover { text-decoration: underline }
 nav .name { margin-right: auto; font-weight: 640 }
+.menu { position: relative }
+.menu summary { line-height: 44px; cursor: pointer; list-style: none }
+.menu summary::-webkit-details-marker { display: none }
+.menu summary::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 9px; border: solid; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px }
+.menu[open] summary::after { rotate: 225deg; translate: 0 1px }
+.menu summary:hover { text-decoration: underline }
+.menu ul { position: absolute; z-index: 3; top: 100%; right: 0; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 6px 0; list-style: none; background: var(--bg); color: var(--ink); border-radius: 4px; box-shadow: 0 6px 24px #00000040 }
+.menu li a { display: block; padding: 0 20px }
+.menu li a:hover { background: color-mix(in srgb, var(--link) 11%, transparent) }
+[id^=section-] { scroll-margin-top: 32px }
 
 .hero, .title, footer { background: var(--blue); color: #fff; padding-inline: var(--gutter) }
 .hero { display: grid; grid-template: auto 1fr / 5fr 7fr; min-height: min(100svh, 820px); overflow: clip }
@@ -49,6 +59,24 @@ nav .name { margin-right: auto; font-weight: 640 }
 .full { background: var(--plate); color: #171a26; height: min(78svh, 800px); min-height: 480px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) }
 .full.listed { grid-template-columns: minmax(0, 1fr) clamp(280px, 27vw, 380px) }
 .full:fullscreen { height: 100% }
+/* The model keeps its height, so the slider never moves. */
+.full.several { height: auto; grid-template-rows: clamp(440px, 74svh, 760px) auto }
+.full.several:fullscreen { height: 100%; grid-template-rows: minmax(0, 1fr) auto }
+.models { grid-area: 2 / 1 / auto / -1; padding: 16px var(--gutter) 12px; background: var(--bg); color: var(--ink); border-block: 1px solid var(--line) }
+.several .parts { border-bottom: 0 }
+.models .now { display: flex; align-items: center; gap: 16px }
+.models .now > div { flex: 1; text-align: center }
+.models h2 { font-size: 1.45rem }
+.models p { margin: 4px auto 0; max-width: 70ch; font-size: 15px; line-height: 1.4; color: var(--soft) }
+.models button { background: color-mix(in srgb, var(--link) 12%, transparent) }
+.models button:hover { background: color-mix(in srgb, var(--link) 22%, transparent) }
+.models .now button { flex: none; font-size: 22px; line-height: 1 }
+/* The track runs from the middle of the first name to the middle of the last. 16px is the handle. */
+.models input { display: block; width: calc(100% * (1 - 1 / var(--count)) + 16px); height: 32px; margin: 6px auto 0; accent-color: var(--link); cursor: pointer }
+.stops { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)) }
+.stops button, .stops button:hover { background: none; min-width: 0; min-height: 32px; padding: 0 4px; color: var(--soft) }
+.stops button:hover { text-decoration: underline }
+.stops button[aria-current] { color: var(--ink); font-weight: 640 }
 .view { display: flex; flex-direction: column }
 .full .stage { position: relative; flex: 1; inset: auto; overflow: clip }
 .tag { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1 }
@@ -91,6 +119,7 @@ label.explode { display: flex; align-items: center; justify-content: center; gap
 
 section { padding: clamp(48px, 7vw, 96px) var(--gutter) 0 }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 32px; margin-top: 32px }
+.cards + h2 { margin-top: clamp(48px, 7vw, 96px) }
 .card { color: inherit; text-decoration: none }
 .card:first-child:nth-last-child(odd) { grid-column: 1 / -1; display: grid; grid-template: 1fr auto auto 1fr / 7fr 5fr; column-gap: 32px }
 .card:first-child:nth-last-child(odd) .shot { grid-row: 1 / -1 }
@@ -135,7 +164,11 @@ footer a { color: #fff; line-height: 44px; overflow-wrap: anywhere }
   .card:first-child:nth-last-child(odd) p { font-size: inherit; margin-top: 6px }
   nav { gap: 0 20px }
   nav .name { flex-basis: 100% }
+  .menu ul { left: 0; right: auto }
   .full.listed { height: auto; grid-template: auto auto / minmax(0, 1fr) }
+  .full.several { min-height: 0; grid-template: auto auto / minmax(0, 1fr) }
+  .stops { display: none }
+  .models input { width: 100% }
   .view { height: 78svh; min-height: 480px }
   .parts ul { max-height: 60svh }
   .tools { gap: 6px }

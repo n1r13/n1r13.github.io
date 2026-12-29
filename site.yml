@@ -1,23 +1,36 @@
 # Your details. Edit the text after each colon.
 # If a value contains a colon followed by a space, put it in "quotes".
 
-name: Your Name
-headline: I design machines and the parts inside them
-intro: Mechanical design work you can pick up and turn around in your browser.
+name: Noah Ralph
+headline: Electrical engineer with a passion for mechanical design and 3D printing.
+intro: I invite you to explore my projects and learn more about me.
 
 about: |
-  Write two or three short paragraphs about yourself here: what you design,
-  the tools you use, and the kind of work you are looking for.
+  I am an electrical engineering student at the University of Florida, but I am always 
+  looking for any opportunity to expand my design skills in any way. This has led me to
+  pursue PCB design, programming embedded systems, and 3D modeling and printing. I would say 
+  that my interests focus on designing for the human body, whether that be medical devices or 
+  prosthetics, but look forward to solving any design challenge that comes my way.
 
-  This text is a placeholder until you replace it in `site.yml`.
+  I am heavily involved in two main organizations on campus; Dream Team Engineering and 
+  Generational Relief in Prosthetics. While these organizations are mainly focused on 
+  Biomedical Engineering, I have found multiple opportunities to apply my electrical 
+  engineering experience in PCB Design, embedded systems, and overall product testing.
+
+  Outside of engineering, I enjoy baking, surfing and kitesurfing, snowboarding, 
+  and a good card game or a round of mahjong. 
+  I am very passionate about my projects and look forward to any opportunity to 
+  talk more about them, so please feel free to reach out any time.
 
 # Shown publicly at the bottom of every page. Delete a line to leave it out.
-email: you@example.com
+email: noaharalph@gmail.com
 links:
   - label: LinkedIn
-    url: https://www.linkedin.com/
+    url: https://www.linkedin.com/in/noah-ralph-46959b277/
   - label: GitHub
-    url: https://github.com/
+    url: https://github.com/n1r13
+  - label: Resume
+    url: Website_Resume.pdf
 
 # Once the site is live, put its address here so that shared links show a picture.
 # url: https://yourname.github.io

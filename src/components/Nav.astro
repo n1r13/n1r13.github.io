@@ -1,9 +1,27 @@
 ---
+import { sections } from '../sections.js';
+
 const { name } = Astro.props;
 ---
 <nav>
   <a class="name" href="index.html">{name}</a>
-  <a href="index.html#projects">Projects</a>
+  <details class="menu">
+    <summary>Projects</summary>
+    <ul>{sections.map((s) => <li><a href={`index.html#${s.id}`}>{s.name}</a></li>)}</ul>
+  </details>
   <a href="index.html#about">About</a>
   <a href="#contact">Contact</a>
 </nav>
+<script is:inline>
+  // Close the menu after choosing a section, clicking elsewhere, tabbing away or pressing Escape.
+  {
+    const menu = document.querySelector('.menu');
+    document.addEventListener('click', (e) => { if (!menu.contains(e.target) || e.target.closest('.menu a')) menu.open = false; });
+    menu.addEventListener('focusout', (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
+  }
+</script>

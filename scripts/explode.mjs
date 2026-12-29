@@ -8,9 +8,16 @@ const OVERLAP_OK = 0.2;   // ignore small clashes, such as a screw drawn larger 
 const MAX_PARTS = 400;    // above this, use a simple outward spread to keep builds quick
 // Directions in the order we prefer them: up, front, right, down, back, left.
 const DIRECTIONS = [[1, 1], [2, 1], [0, 1], [1, -1], [2, -1], [0, -1]];
+// What `explode` can be set to for a single part in project.md. `stay` keeps the part in place.
+export const PART_DIRECTIONS = { up: [1, 1], front: [2, 1], right: [0, 1], down: [1, -1], back: [2, -1], left: [0, -1], stay: null };
 
-/** `parts` is a list of parts, each a list of { position, index }. Returns one [x, y, z] move per part. */
-export function explode(parts, onlyAxis = null) {
+/**
+ * `parts` is a list of parts, each a list of { position, index }. Returns one [x, y, z] move per part.
+ * `chosen` holds a name from PART_DIRECTIONS for each part whose direction is set by hand. Those parts
+ * go exactly that way, even through parts that stay or go elsewhere. Parts going the same way keep
+ * their order: whichever is in front ends up furthest out, and the smaller one if neither is.
+ */
+export function explode(parts, onlyAxis = null, chosen = []) {
   const items = parts.map((meshes) => ({ meshes, ...bounds(meshes), move: [0, 0, 0] }));
   const n = items.length;
   if (n < 2) return items.map((i) => i.move);
@@ -18,8 +25,11 @@ export function explode(parts, onlyAxis = null) {
   const hi = [0, 1, 2].map((k) => Math.max(...items.map((i) => i.max[k])));
   const size = Math.hypot(...hi.map((h, k) => h - lo[k]));
   const gap = size * 0.07;
-  const directions = DIRECTIONS.filter(([axis]) => onlyAxis === null || axis === onlyAxis);
-  if (n > MAX_PARTS) return spread(items, lo, hi, onlyAxis);
+  const sent = items.map((_, i) => PART_DIRECTIONS[chosen[i]] ?? null);
+  const directions = DIRECTIONS.filter(([axis, sign]) => onlyAxis === null || axis === onlyAxis
+    || sent.some((s) => s && s[0] === axis && s[1] === sign));
+  const allowed = (i, axis, sign) => (sent[i] ? sent[i][0] === axis && sent[i][1] === sign : onlyAxis === null || axis === onlyAxis);
+  if (n > MAX_PARTS) return spread(items, lo, hi, onlyAxis, chosen);
 
   // hits[d][a] lists the parts that a runs into when it moves in direction d.
   const hits = directions.map(() => items.map(() => []));
@@ -30,7 +40,9 @@ export function explode(parts, onlyAxis = null) {
         if (a === b || shared(items[a], items[b], axis) <= 0) continue;
         const [forward, back] = blocked(window, items[b], size * 1e-4);
         directions.forEach(([ax, sign], d) => {
-          if (ax === axis && (sign > 0 ? forward : back) > OVERLAP_OK) hits[d][a].push(b);
+          // Parts with a chosen direction only get in the way of parts going the same way.
+          const counts = sent[b] ? allowed(b, ax, sign) : !sent[a];
+          if (ax === axis && counts && (sign > 0 ? forward : back) > OVERLAP_OK) hits[d][a].push(b);
         });
       }
     }
@@ -38,20 +50,23 @@ export function explode(parts, onlyAxis = null) {
 
   const volume = ({ min, max }) => max.reduce((v, m, k) => v * (m - min[k] + size * 1e-3), 1);
   const volumes = items.map(volume);
-  const core = volumes.indexOf(Math.max(...volumes));
+  // The largest part that has not been sent anywhere stays put, along with any marked `stay`.
+  const fixed = new Set([...items.keys()].filter((i) => chosen[i] === 'stay'));
+  const free = [...items.keys()].filter((i) => !sent[i]);
+  if (free.length) fixed.add(free.reduce((a, b) => (volumes[b] > volumes[a] ? b : a)));
   const twins = findTwins(items, size);
   const left = new Set(items.keys());
   const steps = [];
-  while (left.size > 1) {
+  while (left.size > fixed.size) {
     let best = null;
     directions.forEach(([axis, sign], d) => {
       for (const a of left) {
-        if (a === core) continue;
+        if (fixed.has(a) || !allowed(a, axis, sign)) continue;
         // Copies of one part, such as a ring of bolts, leave together when nothing stops them.
-        const set = twins[a].filter((i) => left.has(i) && i !== core);
-        if (set.length > 1 && set[0] !== a && pushedBy(set, hits[d], left, core)?.length === set.length) continue;
-        let group = pushedBy(set, hits[d], left, core);
-        if (group?.length !== set.length) group = pushedBy([a], hits[d], left, core);
+        const set = twins[a].filter((i) => left.has(i) && !fixed.has(i) && chosen[i] === chosen[a]);
+        if (set.length > 1 && set[0] !== a && pushedBy(set, hits[d], left, fixed)?.length === set.length) continue;
+        let group = pushedBy(set, hits[d], left, fixed);
+        if (group?.length !== set.length) group = pushedBy([a], hits[d], left, fixed);
         if (!group) continue;
         const kinds = new Set(group.map((i) => twins[i])).size;
         const bulk = group.reduce((v, i) => v + volumes[i], 0);
@@ -67,12 +82,12 @@ export function explode(parts, onlyAxis = null) {
     best.group.forEach((i) => left.delete(i));
     steps.push(best);
   }
-  if (!steps.length) return spread(items, lo, hi, onlyAxis);
+  if (!steps.length) return spread(items, lo, hi, onlyAxis, chosen);
 
   // Put the parts back in reverse order, leaving a gap each time.
   const placed = [...left];
   for (const { group, axis, sign } of steps.reverse()) {
-    const host = findHost(items, group, placed, gap * 0.2);
+    const host = group.some((i) => sent[i]) ? undefined : findHost(items, group, placed, gap * 0.2);
     const base = host === undefined ? [0, 0, 0] : [...items[host].move];
     base[axis] = 0;
     for (const i of group) items[i].move = [...base];
@@ -117,12 +132,12 @@ function clearance(items, group, others, axis, sign) {
   return travel === -Infinity ? 0 : travel;
 }
 
-// Everything that has to move along when the `start` parts move, or null if that includes the core.
-function pushedBy(start, hits, left, core) {
+// Everything that has to move along when the `start` parts move, or null if that includes a fixed part.
+function pushedBy(start, hits, left, fixed) {
   const group = new Set(start);
   for (const a of group) for (const b of hits[a]) {
     if (!left.has(b)) continue;
-    if (b === core) return null;
+    if (fixed.has(b)) return null;
     group.add(b);
   }
   return [...group];
@@ -208,8 +223,13 @@ function blocked({ frame, low, high }, other, slack) {
   return cells ? [forward / cells, back / cells] : [0, 0];
 }
 
-// The simple version: every part moves away from the middle.
-function spread(items, lo, hi, onlyAxis) {
-  return items.map(({ min, max }) => [0, 1, 2].map((k) => (
-    onlyAxis === null || onlyAxis === k ? (min[k] + max[k]) / 2 - (lo[k] + hi[k]) / 2 : 0)));
+// The simple version: every part moves away from the middle, unless its direction is chosen.
+function spread(items, lo, hi, onlyAxis, chosen) {
+  return items.map(({ min, max }, i) => [0, 1, 2].map((k) => {
+    if (chosen[i]) {
+      const [axis, sign] = PART_DIRECTIONS[chosen[i]] ?? [];
+      return axis === k ? sign * (hi[k] - lo[k]) : 0;
+    }
+    return onlyAxis === null || onlyAxis === k ? (min[k] + max[k]) / 2 - (lo[k] + hi[k]) / 2 : 0;
+  }));
 }

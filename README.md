@@ -16,10 +16,10 @@ If the first run failed because Pages was not switched on yet, open it and choos
 
 ## Add a project
 
-Each folder inside `projects` is one page. To add one:
+Each folder inside `projects` is a section of the home page, and its name is the heading. Each folder inside a section is one project page. To add one:
 
-1. Make a folder with a short name in small letters and dashes, such as `projects/robot-arm`. The name becomes the web address.
-2. Put your model in it. STEP is best. IGES, STL and GLB also work. If you add several models, visitors get a button for each.
+1. Inside a section, make a folder with a short name in small letters and dashes, such as `projects/Personal Projects/robot-arm`. The name becomes the web address (`robot-arm.html`), so it can't be used twice, even in different sections.
+2. Put your model in it. STEP is best. IGES, STL and GLB also work. If you add several models, visitors get a slider to move between them. See [Several models on one page](#several-models-on-one-page).
 3. Add a file called `project.md`:
 
 ```
@@ -46,12 +46,15 @@ Write your explanation here. Leave a blank line between paragraphs.
 | Setting | What it does |
 |---|---|
 | `title`, `summary` | The name and the one-line description |
-| `order` | Lowest number comes first. The first project is the one turning on the home page |
+| `order` | Lowest number comes first. The first project is the one turning on the home page, and its section comes first |
 | `up` | Which way is up in your CAD file: `z` or `y`. If the model lies on its side, use the other one. SolidWorks usually needs `y` |
 | `explode` | Assemblies get an Explode slider by themselves. Set `x`, `y` or `z` to move parts along that axis of your CAD file only, or `off` to remove the slider |
 | `parts` | What visitors read when they click a part. See below |
+| `models` | The order, names and details of the models, if there are several. See below |
 | `facts` | Any short facts you like, shown beside the text |
 | `hidden: true` | Keeps a project off the site |
+
+To add a section, make a new folder in `projects`. You can use capitals and spaces in its name. It appears on the home page once it has a project in it. Moving a project to another section doesn't change its address.
 
 ### Describe the parts
 
@@ -70,9 +73,36 @@ Use the names shown in the parts list. Copies of the same part share one line, s
 
 The write-up can point at a part too. `[output shaft](#part-output-shaft)` becomes a link that selects it in the model. Use small letters, with dashes for spaces.
 
+To choose which way a part moves with the Explode slider, add `explode` under its name:
+
+```
+parts:
+  Output shaft:
+    note: What it does and why you designed it this way.
+    explode: up
+```
+
+It can be `up`, `down`, `left`, `right`, `front` or `back`, as seen from the front of the model on the page, or `stay` to keep the part in place. The part goes exactly that way, even through parts that stay or go elsewhere. Parts sent the same way keep their order, so they don't pass through each other. Parts without it are worked out automatically. It has no effect if the project's own `explode` is `off`.
+
+### Several models on one page
+
+Put all the model files in the same project folder. To choose their order and say something about each, add `models` to the settings, using the file names without the ending:
+
+```
+models:
+  camera: One sentence is enough.
+  butterfly:
+    title: Spring butterfly
+    note: What visitors read under the model.
+    up: y
+    Difficulty: Hard
+```
+
+Everything is optional. The note appears below the slider and changes with the model. Anything you write after the second `---` appears under it for every model. Without `title` the name comes from the file name, and without `up` the project's own setting is used. Any other line, such as `Difficulty`, is shown as a fact. A model can also have its own `parts`, written the same way as above, which helps when two models have parts with the same name. The first model is the one pictured on the home page.
+
 Colours come from the CAD file. Parts without a colour appear light grey.
 
-To remove a sample project, delete its folder. Your name, introduction and links are in `site.yml`. Files in a folder called `public`, such as `resume.pdf`, are copied to the site, so a link in `site.yml` can use `url: resume.pdf`.
+To remove a project, delete its folder. Your name, introduction and links are in `site.yml`. Files in a folder called `public`, such as `resume.pdf`, are copied to the site, so a link in `site.yml` can use `url: resume.pdf`.
 
 ## Limits
 
@@ -98,6 +128,7 @@ Install [Node.js](https://nodejs.org) 24, then run `npm install` once.
 | File | What it does |
 |---|---|
 | `src/components/ProjectExplorer.jsx` | Holds what is selected, exploded or hidden, and passes it to everything below |
+| `src/components/ModelSlider.jsx` | The slider between models, when a project has several |
 | `src/components/PartsList.jsx` | The parts list and the details that open in it |
 | `src/components/Scene.jsx` | The 3D model: colours, highlighting and clicks |
 | `src/rig.js` | Camera movement |

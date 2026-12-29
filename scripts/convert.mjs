@@ -10,6 +10,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { explode, findTwins } from './explode.mjs';
+import { readFacets } from './stepFacets.mjs';
+import { nameProducts, nameSolids } from './stepNames.mjs';
 import { FOV, HOME_DIRECTION, fitDistance, samplePoints } from '../src/camera.js';
 
 export const MODEL_TYPES = ['.step', '.stp', '.iges', '.igs', '.stl', '.glb'];
@@ -24,10 +26,11 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 /**
  * Returns { glb, png, parts } for one model file. `up` is the axis that points up in the CAD file.
  * `explodeAlong` is 'auto', 'x', 'y' or 'z' in the CAD file's axes, or 'off'.
+ * `partDirections` maps a part's name, in small letters, to the direction chosen for it.
  * `parts` describes each part, in the order the GLB numbers them. It is empty for a GLB file,
  * which is shown as it is.
  */
-export async function convert(file, up = 'z', explodeAlong = 'auto') {
+export async function convert(file, up = 'z', explodeAlong = 'auto', partDirections = {}) {
   const bytes = new Uint8Array(await readFile(file));
   const ext = path.extname(file).toLowerCase();
   const isGlb = ext === '.glb';
@@ -36,18 +39,19 @@ export async function convert(file, up = 'z', explodeAlong = 'auto') {
   if (!isGlb && up === 'z') meshes.forEach(standUp);
   for (const m of meshes) {
     m.normal ??= computeNormals(m);
-    m.edges = findEdges(m);
+    m.edges = isGlb ? new Float32Array(0) : findEdges(m); // the viewer shows a GLB without outlines too
   }
   const png = drawPicture(meshes);
   if (isGlb) return { glb: bytes, png, parts: [] };
-  const parts = describeParts(meshes, up, explodeAlong, ext !== '.stl');
+  const parts = describeParts(meshes, up, explodeAlong, partDirections, ext !== '.stl');
   return { glb: await writeGlb(meshes), png, parts };
 }
 
 async function readCad(bytes, ext) {
   occt ??= await occtimportjs();
-  const read = ext.startsWith('.st') ? occt.ReadStepFile : occt.ReadIgesFile;
-  const result = read(bytes, {
+  const isStep = ext.startsWith('.st');
+  const read = isStep ? occt.ReadStepFile : occt.ReadIgesFile;
+  const result = read(isStep ? nameProducts(bytes) : bytes, {
     linearUnit: 'millimeter',
     linearDeflectionType: 'bounding_box_ratio',
     linearDeflection: 0.0008,
@@ -55,6 +59,7 @@ async function readCad(bytes, ext) {
   });
   if (!result.success) throw new Error('the file could not be read. Try exporting it again as STEP AP214');
   const names = partNames(result.root);
+  if (isStep) nameSolids(bytes, result, names);
   const parts = [];
   for (const [part, m] of result.meshes.entries()) {
     const position = Float32Array.from(m.attributes.position.array);
@@ -73,7 +78,38 @@ async function readCad(bytes, ext) {
       parts.push({ ...compact({ position, normal, index: concat(Uint32Array, runs), color }), part, name: names[part] || m.name });
     }
   }
+  if (isStep) addFacets(parts, readFacets(bytes));
   return parts;
+}
+
+// Each triangle mesh belongs to the part whose open rim it closes, and joins up the pieces of that part.
+// A loose scrap goes with the part around it. Anything else becomes a part itself.
+function addFacets(parts, facets) {
+  const key = (p, i) => `${Math.round(p[i] * 50)},${Math.round(p[i + 1] * 50)},${Math.round(p[i + 2] * 50)}`;
+  const spots = parts.map(({ position }) => {
+    const set = new Set();
+    for (let i = 0; i < position.length; i += 3) set.add(key(position, i));
+    return set;
+  });
+  const pieces = parts.slice();
+  let next = Math.max(-1, ...parts.map((p) => p.part)) + 1;
+  for (const { name, ...mesh } of facets.sort((a, b) => b.index.length - a.index.length)) {
+    const touching = spots.map((set) => {
+      let n = 0;
+      for (let i = 0; i < mesh.position.length; i += 3) if (set.has(key(mesh.position, i))) n++;
+      return n;
+    });
+    const most = Math.max(0, ...touching);
+    let home = most > 2 ? pieces[touching.indexOf(most)] : null;
+    if (home) {
+      const joined = new Set(pieces.filter((p, i) => touching[i] > 2 && p.name === home.name).map((p) => p.part));
+      for (const p of parts) if (joined.has(p.part)) p.part = home.part;
+    } else {
+      const inside = new THREE.Box3().setFromArray(mesh.position);
+      home = parts.find((p) => new THREE.Box3().setFromArray(p.position).containsBox(inside)) ?? { part: next++, name, color: DEFAULT_COLOR };
+    }
+    parts.push({ ...mesh, color: home.color, part: home.part, name: home.name });
+  }
 }
 
 // A shape without a name of its own takes the name of the component it sits in.
@@ -152,11 +188,10 @@ function standUp(part) {
 
 // One entry per part: its name, colour, size and the distance it travels in the exploded view.
 // Copies of a part share a `group`, so that ten identical balls are one line in the parts list.
-function describeParts(meshes, up, along, inMillimetres) {
+function describeParts(meshes, up, along, partDirections, inMillimetres) {
   const ids = [...new Set(meshes.map((m) => m.part))];
   const lists = ids.map((id) => meshes.filter((m) => m.part === id));
   const axis = along === 'auto' ? null : { x: 0, y: up === 'z' ? 2 : 1, z: up === 'z' ? 1 : 2 }[along];
-  const moves = ids.length > 1 && along !== 'off' ? explode(lists, axis) : ids.map(() => [0, 0, 0]);
   const boxes = lists.map((list) => {
     const box = new THREE.Box3(), v = new THREE.Vector3();
     for (const { position: p } of list) for (let i = 0; i < p.length; i += 3) box.expandByPoint(v.fromArray(p, i));
@@ -168,12 +203,16 @@ function describeParts(meshes, up, along, inMillimetres) {
   const stem = (name) => name.replace(/[\s_:.<(-]+\d+[>)]?$/, '') || name;
   const groups = ids.map((_, i) => twins[i].find((j) => stem(names[j]) === stem(names[i])));
   const count = (g) => groups.filter((x) => x === g).length;
+  const labels = names.map((name, i) => (count(groups[i]) > 1 ? stem(name) : name));
+  // A setting for one copy, such as "Planet 1", wins over the setting for all of them.
+  const chosen = names.map((name, i) => partDirections[name.toLowerCase()] ?? partDirections[labels[i].toLowerCase()]);
+  const moves = ids.length > 1 && along !== 'off' ? explode(lists, axis, chosen) : ids.map(() => [0, 0, 0]);
   return ids.map((id, i) => {
     meshes.forEach((m) => { if (m.part === id) m.number = i; });
     const { x, y, z } = boxes[i];
     return {
       name: names[i],
-      label: count(groups[i]) > 1 ? stem(names[i]) : names[i],
+      label: labels[i],
       group: groups[i],
       color: lists[i][0].color,
       size: inMillimetres ? (up === 'z' ? [x, z, y] : [x, y, z]) : null,

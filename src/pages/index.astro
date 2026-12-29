@@ -3,12 +3,13 @@ import data from '../../.generated/site.json';
 import Layout from '../layouts/Layout.astro';
 import Nav from '../components/Nav.astro';
 import HeroModel from '../components/HeroModel.jsx';
+import { sections } from '../sections.js';
 
 const { site, projects } = data;
 const hero = projects[0];
 const [model] = hero.models;
 ---
-<Layout title={`${site.name}, ${site.headline ?? 'engineering portfolio'}`} description={site.intro} picture={model.picture}>
+<Layout title={`${site.name}'s engineering portfolio`} description={site.intro} picture={model.picture}>
   <header class="hero">
     <Nav name={site.name} />
     <div class="intro">
@@ -23,16 +24,18 @@ const [model] = hero.models;
   </header>
   <main>
     <section id="projects">
-      <h2>Projects</h2>
-      <div class="cards">
-        {projects.map((p) => (
-          <a class="card" href={`${p.slug}.html`}>
-            <span class="shot" style={`view-transition-name: model-${p.slug}`}><img src={p.models[0].picture} alt="" width="1200" height="900" loading="lazy" /></span>
-            <h3>{p.title}</h3>
-            <p>{p.summary}</p>
-          </a>
-        ))}
-      </div>
+      {sections.map(({ name, id }) => (
+        <h2 id={id}>{name}</h2>
+        <div class="cards">
+          {projects.filter((p) => p.section === name).map((p) => (
+            <a class="card" href={`${p.slug}.html`}>
+              <span class="shot" style={`view-transition-name: model-${p.slug}`}><img src={p.models[0].picture} alt="" width="1200" height="900" loading="lazy" /></span>
+              <h3>{p.title}</h3>
+              <p>{p.summary}</p>
+            </a>
+          ))}
+        </div>
+      ))}
     </section>
     <section id="about">
       <h2>About</h2>

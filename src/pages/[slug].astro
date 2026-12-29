@@ -21,10 +21,10 @@ const { site } = data;
   </header>
   <main>
     <ProjectExplorer client:load title={p.title} slug={p.slug} models={p.models} />
-    <article class={p.facts.length ? undefined : 'plain'}>
+    {(p.facts.length > 0 || p.body.trim()) && <article class={p.facts.length ? undefined : 'plain'}>
       {p.facts.length > 0 && <dl>{p.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       <div class="prose" set:html={p.body} />
-    </article>
+    </article>}
     {next.slug !== p.slug && (
       <a class="next" href={`${next.slug}.html`}>
         <span><small>Next project</small>{next.title}</span>
