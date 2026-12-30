@@ -53,7 +53,6 @@ nav .name { margin-right: auto; font-weight: 640 }
 .theme svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
 .theme .bulb { stroke: #98a39d }
 .theme .glass { fill: #98a39d40 }
-[id^=section-] { scroll-margin-top: 32px }
 
 .hero, .title { background: var(--paper), var(--head); color: var(--head-ink); border-bottom: 2px solid var(--scribe) }
 footer { background: var(--foot); color: #fff }
@@ -155,7 +154,10 @@ section { padding: clamp(48px, 7vw, 96px) var(--gutter) 0 }
 .card h3 { font-size: 1.35rem; margin-top: 18px }
 .card:hover h3 { text-decoration: underline; text-underline-offset: .2em }
 .card p { margin: 6px 0 0; color: var(--soft); max-width: 60ch }
-#about { display: grid; grid-template-columns: 4fr 8fr; gap: 24px 32px; padding-bottom: clamp(48px, 7vw, 96px) }
+#about { display: grid; grid-template-columns: 4fr 8fr; gap: 24px 32px }
+main > section:last-child { padding-bottom: clamp(48px, 7vw, 96px) }
+.about-section { padding-top: clamp(32px, 4vw, 56px) }
+.about-section .prose:empty { display: none }
 
 .prose { max-width: 66ch }
 .prose > :first-child { margin-top: 0 }

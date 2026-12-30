@@ -1,0 +1,26 @@
+---
+// One page for each section folder: its text, then its projects.
+import data from '../../.generated/site.json';
+import Layout from '../layouts/Layout.astro';
+import Nav from '../components/Nav.astro';
+import Cards from '../components/Cards.astro';
+
+export function getStaticPaths() {
+  return data.sections.map((section) => ({ params: { section: section.slug }, props: { section } }));
+}
+const { section } = Astro.props;
+const { site } = data;
+const projects = data.projects.filter((p) => p.section === section.name);
+---
+<Layout title={`${section.name}, ${site.name}`} description={`${section.name} by ${site.name}: ${projects.map((p) => p.title).join(', ')}.`} picture={projects[0].models[0].picture}>
+  <header class="title">
+    <Nav name={site.name} />
+    <h1>{section.name}</h1>
+  </header>
+  <main>
+    <section class="about-section">
+      <div class="prose" set:html={section.body} />
+      <Cards projects={projects} />
+    </section>
+  </main>
+</Layout>

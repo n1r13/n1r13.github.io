@@ -72,30 +72,43 @@ function groupParts(parts) {
     group.members.push(i);
     group.names.push(p.name);
   });
+  // Different parts with the same name also get a numbered one, which project.md can use to tell them apart.
+  const list = [...groups.values()];
+  for (const name of new Set(list.map((g) => g.name))) {
+    const same = list.filter((g) => g.name === name);
+    if (same.length > 1) same.forEach((g, i) => { g.numbered = `${name} (${i + 1})`; });
+  }
+  return { parts: parts.map(({ move }) => ({ move })), groups: list };
+}
+
+// The names that links in the write-up use, such as #part-output-shaft.
+function addIds(groups) {
   const used = new Set();
-  for (const g of groups.values()) {
+  for (const g of groups) {
     const base = g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part';
     g.id = base;
     for (let n = 2; used.has(g.id); n++) g.id = `${base}-${n}`;
     used.add(g.id);
   }
-  return { parts: parts.map(({ move }) => ({ move })), groups: [...groups.values()] };
 }
 
 // Adds the details written under `parts:` in project.md to the matching lines of the parts list.
 function addDetails(models, details, where) {
   const groups = models.flatMap((m) => m.groups);
+  const titles = new Map(); // applied last, so that every setting can use the names from the CAD file
   for (const [name, value] of Object.entries(details ?? {})) {
     const same = (n) => n.toLowerCase() === name.trim().toLowerCase();
-    const matches = groups.filter((g) => same(g.name) || g.names.some(same));
+    const matches = groups.filter((g) => same(g.name) || g.names.some(same) || same(g.numbered ?? g.name));
     if (!matches.length) {
-      throw new ContentError(`${where}: there is no part called "${name}" in the model. Its parts are: ${groups.map((g) => g.name).join(', ') || 'none'}.`);
+      throw new ContentError(`${where}: there is no part called "${name}" in the model. Its parts are: ${groups.map((g) => g.numbered ?? g.name).join(', ') || 'none'}.`);
     }
-    const { note, explode, ...facts } = value !== null && typeof value === 'object' ? value : { note: value };
+    const { title, note, explode, ...facts } = value !== null && typeof value === 'object' ? value : { note: value };
+    if (title) for (const g of matches) titles.set(g, String(title));
     // A direction for one copy must not wipe the note written for all of them.
     if (explode != null && note === undefined && !Object.keys(facts).length) continue;
     for (const g of matches) Object.assign(g, { note: note && String(note), facts: Object.entries(facts).map(([k, v]) => [k, String(v)]) });
   }
+  return titles;
 }
 
 // The settings under `models:` in project.md, in the order they are written. Each one is matched to
@@ -164,13 +177,27 @@ async function readProject(section, slug) {
     ownParts.push(parts);
   }
   if (!models.length) throw new ContentError(`${folder}: add a model file (${MODEL_TYPES.join(', ')}).`);
-  addDetails(models, info.parts, where);
-  models.forEach((m, i) => addDetails([m], ownParts[i], where));
-  for (const g of models.flatMap((m) => m.groups)) delete g.names;
+  const titles = [addDetails(models, info.parts, where), ...models.map((m, i) => addDetails([m], ownParts[i], where))];
+  for (const list of titles) for (const [g, title] of list) g.name = title;
+  for (const m of models) addIds(m.groups);
+  for (const g of models.flatMap((m) => m.groups)) { delete g.names; delete g.numbered; }
   for (const f of files.filter((f) => IMAGES.includes(path.extname(f).toLowerCase()))) {
     await cp(at(folder, f), at('.generated/public/projects', slug, f));
   }
   return { slug, section, title: String(info.title), summary: String(info.summary ?? ''), order: info.order ?? 1000, facts: factList(info.facts), models, body: markdown(match[2], `projects/${slug}/`) };
+}
+
+// One page for each section that has projects. The text at the top of it is section.md in the section's folder.
+async function readSection(name, projects) {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!slug || slug === 'index') throw new ContentError(`projects/${name}: rename this folder. Its name becomes a web address, so it needs letters or numbers and can't be "index".`);
+  const twin = projects.find((p) => p.slug === slug);
+  if (twin) throw new ContentError(`projects/${twin.section}/${twin.slug}: rename this folder. The section "${name}" already uses the address ${slug}.html.`);
+  const text = await readFile(at('projects', name, 'section.md'), 'utf8').catch(() => '');
+  for (const f of (await readdir(at('projects', name))).filter((f) => IMAGES.includes(path.extname(f).toLowerCase()))) {
+    await cp(at('projects', name, f), at('.generated/public/projects', slug, f));
+  }
+  return { name, slug, dark: projects.some((p) => p.section === name && p.dark), body: markdown(text.replace(/^\uFEFF/, ''), `projects/${slug}/`) };
 }
 
 // The models that take turns at the top of the home page, from `front:` in site.yml. Each line is a
@@ -226,13 +253,20 @@ async function prepare() {
   if (!projects.length) throw new ContentError('projects: add at least one project folder.');
   projects.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   // Keep each section together. The section holding the first project comes first, and so on.
-  const sections = [...new Set(projects.map((p) => p.section))];
-  projects.sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section));
+  const order = [...new Set(projects.map((p) => p.section))];
+  projects.sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
+  const sections = [];
+  for (const name of order) {
+    const section = await readSection(name, projects);
+    const twin = sections.find((s) => s.slug === section.slug);
+    if (twin) throw new ContentError(`projects/${name}: rename this folder. "${twin.name}" already uses the address ${section.slug}.html.`);
+    sections.push(section);
+  }
 
   const front = readFront(site.front, projects);
 
   await writeFile(at('.generated/public/.nojekyll'), '');
-  await writeFile(at('.generated/site.json'), JSON.stringify({ site, projects, front }, null, 2));
+  await writeFile(at('.generated/site.json'), JSON.stringify({ site, sections, projects, front }, null, 2));
   console.log(`Prepared ${projects.length} project${projects.length === 1 ? '' : 's'}`);
 }
 

@@ -1,0 +1,13 @@
+---
+// The pictures that link to projects, on the home page and on each section's page.
+const { projects, dark } = Astro.props;
+---
+<div class:list={['cards', { 'dark-only': dark }]}>
+  {projects.map((p) => (
+    <a class="card" href={`${p.slug}.html`}>
+      <span class="shot" style={`view-transition-name: model-${p.slug}`}><img src={p.models[0].picture} alt="" width="1200" height="900" loading="lazy" /></span>
+      <h3>{p.title}</h3>
+      <p>{p.summary}</p>
+    </a>
+  ))}
+</div>

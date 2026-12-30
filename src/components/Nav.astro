@@ -1,13 +1,14 @@
 ---
-import { sections } from '../sections.js';
+import data from '../../.generated/site.json';
 
 const { name } = Astro.props;
+const { sections } = data;
 ---
 <nav>
   <a class="name" href="index.html">{name}</a>
   <details class="menu">
     <summary>Projects</summary>
-    <ul>{sections.map((s) => <li class:list={{ 'dark-only': s.dark }}><a href={`index.html#${s.id}`}>{s.name}</a></li>)}</ul>
+    <ul>{sections.map((s) => <li class:list={{ 'dark-only': s.dark }}><a href={`${s.slug}.html`}>{s.name}</a></li>)}</ul>
   </details>
   <a href="index.html#about">About</a>
   <a href="#contact">Contact</a>

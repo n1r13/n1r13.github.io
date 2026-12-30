@@ -1,5 +1,37 @@
 ---
 title: Steady Arm
-summary: A linked arm assembly that supports a flat plate on top.
+summary: A linked arm assembly that supports the camera system during base movement.
 order: 11
+
+parts:
+  part:
+    note: A general gusset that secures the bolt for linkage components
+
+  Top Long Arm:
+    note: The longer, outside component of the top half of the assembly. Cords are fed through the small claw sections to keep the space organized. 
+
+  Top Short Arm:
+    note: The shorer, internal component of the top half of the assembly. Additional hooks are available for different types of cords (such as power cables) to be run within the assembly.
+
+  Bot Short Arm:
+    note: The shorer, internal component of the bottom half of the assembly. Additional hooks are available for different types of cords (such as power cables) to be run within the assembly.
+
+  Bot Long Arm:
+    note: The longer, outside component of the bottom half of the assembly. Cords are fed through the small claw sections to keep the space organized. 
+
+  Top Base:
+    note: An unfinished base that would have had a model to screw the bottom of the camera system into
+
+  Bot Base:
+    note: An unfinished base that would have connected the assembly to the top of a remote controlled base
 ---
+## Project Purpose
+The purpose of this project was to support the entire camera system and connecting it to a remote controlled base to be piloted around a room. 
+
+## How It Works
+The entire assembly was based off of a camera stablizer, where springs would have been attached to supply a consistent upwards force and keep the camera in the same place. These springs would have been attached to the flat, parallel faces on the [Long Arm](#part-top-long-arm) and [Short Arm](#part-top-short-arm) components and act as shock absorbers as an RC base would move around the room. 
+
+The [Top Base](#part-top-base) is unfinished, but would have a screw mounting point for the central base of the camera and the [Bottom Base](#part-bot-base) would connect to the aluminum plate of the RC platform. All remaining parts are gussets for screw joints. 
+
+## Reflection
+This project was never finished because we decided not to go with the RC base, but I'm still happy with how it came out. I had to research different linkage systems, how the assembly would interract at 3 different hypothetical positions, and what kind of spring we would need. The three positions included the springs in maximum stretch and compression states, as well as a good "middle-ground" point that the camera would initially rest at. 

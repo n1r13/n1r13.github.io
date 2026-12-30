@@ -1,22 +1,29 @@
 ---
 title: MixAbility PCBs
-summary: Four circuit boards for MixAbility, with plug-in rotary knob modules and the array they connect to.
+summary: Circuit boards for the MixAbility project, featuring rotary encoders, push buttons, and the array board they plug into.
 order: 1
 models:
   small-rotary-male:
-    title: Small rotary
-    note: The smallest knob module. A PIC16F15244 microcontroller reads the rotary encoder, and a six-pin header on the back plugs into any spot on the array.
-    Size: 26 × 26 mm
+    title: Small Rotary Male
+    note: The smallest knob module. This module sets the size of the entire system, so I wanted to make it as small as possible. It features on-board programming pins and a 6-pin header for SPI communication (VDD, VSS, SDI, SDO, SCK, CS).
   medium-rotary-male:
-    title: Medium rotary
-    note: The small module's circuit on a board that covers two spots of the array. One header carries the signals, and three unwired headers hold the board in place.
-    Size: 59 × 26 mm
+    title: Medium Rotary Male
+    note: The Medium and Large modules are proportional to how many "small components" they take up. This medium component functions the exact same way as the Small Rotary Male module, it just takes up two spaces.
   large-rotary-male:
-    title: Large rotary
-    note: The same circuit again, covering a 2 × 2 block of the array with the knob in the middle. It shares its microcontroller layout with the medium module, so both run the same firmware.
-    Size: 59 × 59 mm
+    title: Large Rotary Male
+    note: Just like the Medium module, this module functions just like the Small Rotary Male module, but this time it takes up a total of four spaces. You might notice the additional pin headers that are unwired. These pins are used to secure the modules to the Female Array during use. 
   female-array-8:
-    title: Array
-    note: The board the modules plug into. It has eight spots with four six-pin sockets each, a socket that connects to a Teensy 4.1, and a 74HC138 decoder that selects which spot is being talked to.
-    Size: 70.5 × 127.5 mm
+    title: Female Array (8 modules)
+    note: The board the modules plug into. It has eight spots with four, six-pin sockets each. These allow the board to be connected in any orientation and still function properly. Each of the spots are connected to the Teensy 4.1 via the 5x2 connection and are enabled with a 74HC138 decoder.
+
 ---
+## Project Purpose
+The purpose of these boards was to let knob and button modules of different sizes plug into one shared array, where a central Teensy 4.1 can read all of them.
+
+## How It Works
+Each rotary item uses a PIC16F15244 microcontroller to read the rotary encoder data and communicate to a central Teensy 4.1 via SPI. The button modules do the same but only update the button's state.
+
+The male components are then connected to the female array, which acts as a funnel for translating info between the various microcontrollers and the Teensy. Each microcontroller is wired to only one "space" in the female array and is enabled with a signal from the 74HC138 decoder.
+
+## Reflection
+In the future, I am considering either adding LEDs to each male component or expanding the female array to 12 or 16 modules. The current issue is power management, though.

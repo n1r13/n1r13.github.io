@@ -58,7 +58,7 @@ async function readCad(bytes, ext) {
     angularDeflection: 0.3,
   });
   if (!result.success) throw new Error('the file could not be read. Try exporting it again as STEP AP214');
-  const names = partNames(result.root);
+  const names = partNames(result);
   if (isStep) nameSolids(bytes, result, names);
   const parts = [];
   for (const [part, m] of result.meshes.entries()) {
@@ -112,12 +112,14 @@ function addFacets(parts, facets) {
   }
 }
 
-// A shape without a name of its own takes the name of the component it sits in.
-function partNames(root) {
+// A shape takes the name of the component it sits in. Shapes that share a component use their own names if those tell them apart.
+function partNames({ root, meshes }) {
   const names = [];
   const walk = (node, inherited) => {
     const name = node.name?.trim() || inherited;
-    for (const i of node.meshes) names[i] = name;
+    const own = node.meshes.map((i) => meshes[i].name?.trim());
+    const distinct = own.every(Boolean) && new Set(own).size > 1;
+    node.meshes.forEach((i, k) => { names[i] = distinct ? own[k] : name; });
     for (const child of node.children) walk(child, name);
   };
   walk(root, '');

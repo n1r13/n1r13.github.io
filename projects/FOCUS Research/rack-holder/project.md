@@ -23,13 +23,13 @@ parts:
 
 ---
 
-The purpose of this project was to create a secured attachment point for the Raspberry Pi module from falling when the FOCUS Camera was in use. 
-## How it works
+## Project Purpose 
+The purpose of this project was to create a secured attachment point for the Raspberry Pi module from falling when the FOCUS Camera was in use. There was also an emphasis on keeping the setup and removal times as fast as possible as the previous solution required constant screwing/unscrewing.
 
-The [auto lock tip](#part-auto-lock-tip) is bolted down. The [rack base](#part-rack-base) is the input, and it drives three [rack arm](#part-rack-arm) that roll around the inside of the ring. Their pins turn the [auto lock handle](#part-auto-lock-handle), which is the output.
+## How It Works
+The [rack base](#part-rack-base) is bolted to the central camera assembly while the [rack arm](#part-rack-arm) slides onto carbon fiber rods. The [auto lock tip](#part-auto-lock-tip) and [auto lock handle](#part-auto-lock-handle) are connected by feeding a bolt down the center of the handle, placing a spring within the rack arm, and keeping that spring retained with the tip. 
 
+Before the camera assembly is inserted or removed, the lock handle is twisted to raise the tip out of the rack base. The handle is able to hold this position due to the two support flaps that appear when the handle is turned 90 degrees. Then the rack bases can be slid into place and the handles can be rotated an additional 90 degrees, ejecting the tip and securing everything in place. There is kneraling on the handle section for grip. 
 
-
-## What to look at
-
-Click any part, or its name in the list or in this text, to see what it does. Drag the **Explode** slider to lift the carrier off and see the gears. Or turn the model over to see the teeth meshing.
+## Project Reflection
+This was my first attempt at finding a solution my PhD student didn't already have in mind. I'm still happy with the solution even though it is relatively simple and I'm glad he continues to use this system. 

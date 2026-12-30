@@ -1,0 +1,5 @@
+Generational Relief in Prosthetics (GRiP) is one of the two main organizations I'm involved in at the University of Florida. I was its 3D printer manager, and I made CAD tutorials to teach new students how to model.
+
+As a captain, I led one project my freshman year and assisted in the development of one additonal project (not pictured). Then I became the 3D printer manager for the organization and wanted to start teaching students how to use CAD and develop a manufacturing mindset. That is how the tutorials started, each paired with a slideshow for students to follow step-by-step. There were also additional slideshows covering how the 3D printer works, printer troubleshooting, and designing for manufacturing. 
+
+Now as Vice President (and hopefully the President in the future), I continue to help make CAD tutorials covering tolerancing, assemblies, and different ways to join 3D printed parts. These tutorials continue to be used in the printing department, given to captains to teach new members the basics, and are even shared to my shadowers in Dream Team Engineering. 
