@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load as yaml } from 'js-yaml';
 import { Marked } from 'marked';
+import { Color } from 'three';
 import { convert, MODEL_TYPES } from './convert.mjs';
 import { PART_DIRECTIONS } from './explode.mjs';
 
@@ -35,15 +36,15 @@ function markdown(text, imageFolder) {
 }
 
 const converterCode = hash(await readFile(at('scripts/convert.mjs')), await readFile(at('src/camera.js')), await readFile(at('scripts/explode.mjs')), await readFile(at('scripts/stepNames.mjs')), await readFile(at('scripts/stepFacets.mjs')));
-async function buildModel(folder, slug, file, up, explode, partDirections) {
+async function buildModel(folder, slug, file, up, explode, partDirections, partColors) {
   const source = at(folder, file);
-  const id = hash(converterCode, up, explode, JSON.stringify(partDirections), path.extname(file).toLowerCase(), await readFile(source));
+  const id = hash(converterCode, up, explode, JSON.stringify(partDirections), JSON.stringify(partColors), path.extname(file).toLowerCase(), await readFile(source));
   const cached = at('.cache', id);
   if (!(await exists(`${cached}.glb`)) || !(await exists(`${cached}.png`)) || !(await exists(`${cached}.json`))) {
     const started = Date.now();
     let result;
     try {
-      result = await convert(source, up, explode, partDirections);
+      result = await convert(source, up, explode, partDirections, partColors);
     } catch (e) {
       throw new ContentError(`${folder}/${file}: ${e.message}`);
     }
@@ -66,19 +67,13 @@ function groupParts(parts) {
   const groups = new Map();
   parts.forEach((p, i) => {
     if (!groups.has(p.group)) {
-      groups.set(p.group, { name: p.label, color: p.color, size: p.size?.map((mm) => Math.round(mm * 10) / 10), members: [], names: [] });
+      groups.set(p.group, { name: p.label, numbered: p.numbered, color: p.color, size: p.size?.map((mm) => Math.round(mm * 10) / 10), members: [], names: [] });
     }
     const group = groups.get(p.group);
     group.members.push(i);
     group.names.push(p.name);
   });
-  // Different parts with the same name also get a numbered one, which project.md can use to tell them apart.
-  const list = [...groups.values()];
-  for (const name of new Set(list.map((g) => g.name))) {
-    const same = list.filter((g) => g.name === name);
-    if (same.length > 1) same.forEach((g, i) => { g.numbered = `${name} (${i + 1})`; });
-  }
-  return { parts: parts.map(({ move }) => ({ move })), groups: list };
+  return { parts: parts.map(({ move }) => ({ move })), groups: [...groups.values()] };
 }
 
 // The names that links in the write-up use, such as #part-output-shaft.
@@ -102,10 +97,10 @@ function addDetails(models, details, where) {
     if (!matches.length) {
       throw new ContentError(`${where}: there is no part called "${name}" in the model. Its parts are: ${groups.map((g) => g.numbered ?? g.name).join(', ') || 'none'}.`);
     }
-    const { title, note, explode, ...facts } = value !== null && typeof value === 'object' ? value : { note: value };
+    const { title, note, explode, color, ...facts } = value !== null && typeof value === 'object' ? value : { note: value };
     if (title) for (const g of matches) titles.set(g, String(title));
-    // A direction for one copy must not wipe the note written for all of them.
-    if (explode != null && note === undefined && !Object.keys(facts).length) continue;
+    // A direction or colour for one copy must not wipe the note written for all of them.
+    if ((explode != null || color != null) && note === undefined && !Object.keys(facts).length) continue;
     for (const g of matches) Object.assign(g, { note: note && String(note), facts: Object.entries(facts).map(([k, v]) => [k, String(v)]) });
   }
   return titles;
@@ -146,6 +141,24 @@ function readDirections(details, where) {
   return directions;
 }
 
+function readColor(value, of, where) {
+  const color = String(value ?? '').trim().toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(color) && !Object.hasOwn(Color.NAMES, color)) {
+    throw new ContentError(`${where}: "color" for ${of} must be a colour code in quotes, such as "#ff8800", or a simple name, such as orange.`);
+  }
+  return color;
+}
+
+// The colours set with `color:` under a part's name in project.md.
+function readColors(details, where) {
+  const colors = {};
+  for (const [name, value] of Object.entries(details ?? {})) {
+    if (value === null || typeof value !== 'object' || !('color' in value)) continue;
+    colors[name.trim().toLowerCase()] = readColor(value.color, `the part "${name}"`, where);
+  }
+  return colors;
+}
+
 const factList = (facts) => Object.entries(facts ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]);
 
 async function readProject(section, slug) {
@@ -165,13 +178,16 @@ async function readProject(section, slug) {
   const explode = info.explode === false ? 'off' : info.explode === true ? 'auto' : String(info.explode ?? 'auto').toLowerCase();
   if (!['auto', 'off', 'x', 'y', 'z'].includes(explode)) throw new ContentError(`${where}: "explode" must be auto, off, x, y or z.`);
   const partDirections = readDirections(info.parts, where);
+  const partColors = readColors(info.parts, where);
   if (info.hidden) return null;
 
   const files = (await readdir(at(folder))).sort();
   const modelFiles = files.filter((f) => MODEL_TYPES.includes(path.extname(f).toLowerCase()));
   const models = [], ownParts = [];
-  for (const [file, { title, note, up: ownUp, parts, ...facts }] of readModels(info, modelFiles, where)) {
-    const model = await buildModel(folder, slug, file, ownUp == null ? up : readUp(ownUp, where), explode, { ...partDirections, ...readDirections(parts, where) });
+  for (const [file, { title, note, up: ownUp, color, parts, ...facts }] of readModels(info, modelFiles, where)) {
+    if (color !== undefined && path.extname(file).toLowerCase() === '.glb') throw new ContentError(`${where}: "color" doesn't work for ${file}, because GLB models keep their own colours.`);
+    const wholeModel = color === undefined ? {} : { '*': readColor(color, `the model "${path.parse(file).name}"`, where) };
+    const model = await buildModel(folder, slug, file, ownUp == null ? up : readUp(ownUp, where), explode, { ...partDirections, ...readDirections(parts, where) }, { ...wholeModel, ...partColors, ...readColors(parts, where) });
     if (title) model.label = String(title);
     models.push({ ...model, file: path.parse(file).name.toLowerCase(), note: note && String(note), facts: factList(facts) });
     ownParts.push(parts);

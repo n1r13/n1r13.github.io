@@ -18,22 +18,23 @@ front:
   # - pi-holder
   - rack-holder
   # - cad-tutorials
+  - team-114
 
 # Sections that only visitors using dark mode see. Use the names of the folders in projects.
 dark_mode_only:
   - Personal Projects
 
 about: |
-  I am an electrical engineering student at the University of Florida, but I am always 
-  looking for any opportunity to expand my design skills in any way. This has led me to
-  pursue PCB design, programming embedded systems, and 3D modeling and printing. I would say 
-  that my interests focus on designing for the human body, whether that be medical devices or 
-  prosthetics, but look forward to solving any design challenge that comes my way.
+  I am an electrical engineering student at the University of Florida, and I am always 
+  looking for opportunities to expand my design skills. This has led me to pursue PCB design,
+  embedded systems programming, and 3D modeling and printing. My interests focus on designing
+  for the human body, whether that be medical devices or prosthetics, but I look forward to
+  solving any design challenge that comes my way.
 
-  I am heavily involved in two main organizations on campus; Dream Team Engineering and 
+  I am heavily involved in two main organizations on campus: Dream Team Engineering and 
   Generational Relief in Prosthetics. While these organizations are mainly focused on 
-  Biomedical Engineering, I have found multiple opportunities to apply my electrical 
-  engineering experience in PCB Design, embedded systems, and overall product testing.
+  biomedical engineering, I have found multiple opportunities to apply my electrical 
+  engineering experience in PCB design, embedded systems, and overall product testing.
 
   Outside of engineering, I enjoy baking, surfing and kitesurfing, snowboarding, 
   and a good card game or a round of mahjong. 
@@ -50,5 +51,5 @@ links:
   - label: Resume
     url: Website_Resume.pdf
 
-# Once the site is live, put its address here so that shared links show a picture.
-# url: https://yourname.github.io
+# The site's address. Shared links need it to show a picture.
+url: https://n1r13.github.io

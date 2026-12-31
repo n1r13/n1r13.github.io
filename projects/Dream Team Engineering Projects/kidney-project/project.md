@@ -1,6 +1,6 @@
 ---
 title: Kidney Project
-summary: My favorite 3D-printed project
+summary: My favorite 3D-printed project.
 order: 2
 ---
 ## Project Purpose

@@ -27,10 +27,11 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
  * Returns { glb, png, parts } for one model file. `up` is the axis that points up in the CAD file.
  * `explodeAlong` is 'auto', 'x', 'y' or 'z' in the CAD file's axes, or 'off'.
  * `partDirections` maps a part's name, in small letters, to the direction chosen for it.
+ * `partColors` does the same for colours, as CSS names or codes such as #ff8800. The name `*` stands for every part without its own.
  * `parts` describes each part, in the order the GLB numbers them. It is empty for a GLB file,
  * which is shown as it is.
  */
-export async function convert(file, up = 'z', explodeAlong = 'auto', partDirections = {}) {
+export async function convert(file, up = 'z', explodeAlong = 'auto', partDirections = {}, partColors = {}) {
   const bytes = new Uint8Array(await readFile(file));
   const ext = path.extname(file).toLowerCase();
   const isGlb = ext === '.glb';
@@ -41,10 +42,9 @@ export async function convert(file, up = 'z', explodeAlong = 'auto', partDirecti
     m.normal ??= computeNormals(m);
     m.edges = isGlb ? new Float32Array(0) : findEdges(m); // the viewer shows a GLB without outlines too
   }
-  const png = drawPicture(meshes);
-  if (isGlb) return { glb: bytes, png, parts: [] };
-  const parts = describeParts(meshes, up, explodeAlong, partDirections, ext !== '.stl');
-  return { glb: await writeGlb(meshes), png, parts };
+  if (isGlb) return { glb: bytes, png: drawPicture(meshes), parts: [] };
+  const parts = describeParts(meshes, up, explodeAlong, partDirections, partColors, ext !== '.stl');
+  return { glb: await writeGlb(meshes), png: drawPicture(meshes), parts };
 }
 
 async function readCad(bytes, ext) {
@@ -190,7 +190,7 @@ function standUp(part) {
 
 // One entry per part: its name, colour, size and the distance it travels in the exploded view.
 // Copies of a part share a `group`, so that ten identical balls are one line in the parts list.
-function describeParts(meshes, up, along, partDirections, inMillimetres) {
+function describeParts(meshes, up, along, partDirections, partColors, inMillimetres) {
   const ids = [...new Set(meshes.map((m) => m.part))];
   const lists = ids.map((id) => meshes.filter((m) => m.part === id));
   const axis = along === 'auto' ? null : { x: 0, y: up === 'z' ? 2 : 1, z: up === 'z' ? 1 : 2 }[along];
@@ -206,8 +206,18 @@ function describeParts(meshes, up, along, partDirections, inMillimetres) {
   const groups = ids.map((_, i) => twins[i].find((j) => stem(names[j]) === stem(names[i])));
   const count = (g) => groups.filter((x) => x === g).length;
   const labels = names.map((name, i) => (count(groups[i]) > 1 ? stem(name) : name));
+  // Different parts with the same name also get a numbered one, which project.md can use to tell them apart.
+  const numbered = labels.map((label, i) => {
+    const same = [...new Set(groups.filter((_, j) => labels[j] === label))];
+    return same.length > 1 ? `${label} (${same.indexOf(groups[i]) + 1})` : undefined;
+  });
   // A setting for one copy, such as "Planet 1", wins over the setting for all of them.
-  const chosen = names.map((name, i) => partDirections[name.toLowerCase()] ?? partDirections[labels[i].toLowerCase()]);
+  const setting = (settings, i) => settings[numbered[i]?.toLowerCase()] ?? settings[names[i].toLowerCase()] ?? settings[labels[i].toLowerCase()];
+  const chosen = names.map((_, i) => setting(partDirections, i));
+  lists.forEach((list, i) => {
+    const color = setting(partColors, i) ?? partColors['*'];
+    if (color) for (const m of list) m.color = new THREE.Color(color).toArray();
+  });
   const moves = ids.length > 1 && along !== 'off' ? explode(lists, axis, chosen) : ids.map(() => [0, 0, 0]);
   return ids.map((id, i) => {
     meshes.forEach((m) => { if (m.part === id) m.number = i; });
@@ -215,6 +225,7 @@ function describeParts(meshes, up, along, partDirections, inMillimetres) {
     return {
       name: names[i],
       label: labels[i],
+      numbered: numbered[i],
       group: groups[i],
       color: lists[i][0].color,
       size: inMillimetres ? (up === 'z' ? [x, z, y] : [x, y, z]) : null,

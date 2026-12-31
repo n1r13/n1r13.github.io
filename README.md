@@ -22,6 +22,7 @@ Each project page has a 3D model you can rotate and zoom. On most assemblies you
 
 **Generational Relief in Prosthetics (GRiP)**
 - [CAD tutorials](https://n1r13.github.io/cad-tutorials.html)
+- [Team 114 Drumstick Holder](https://n1r13.github.io/team-114.html)
 
 ## How it works
 

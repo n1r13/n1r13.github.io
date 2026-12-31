@@ -1,6 +1,6 @@
 ---
 title: MixAbility PCB Experiment
-summary: My most successful failure
+summary: My most successful failure.
 order: 3
 explode: off
 ---
